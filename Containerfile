@@ -11,6 +11,7 @@ ENV CLAUDE_CODE_OAUTH_TOKEN ""
 COPY --chown=arch:arch download.sh claude-download
 
 RUN /bin/bash ./claude-download \
-  && echo '{"hasCompletedOnboarding":true,"installMethod":"native"}' > "${HOME}/.claude.json"
+  && echo '{"hasCompletedOnboarding":true,"installMethod":"native"}' > "${HOME}/.claude.json" \
+  && mkdir -p "$HOME/.claude"
 
 ENTRYPOINT ["claude"]
