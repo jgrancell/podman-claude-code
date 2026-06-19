@@ -8,21 +8,9 @@ ENV CLAUDE_CODE_OAUTH_TOKEN ""
 ## Claude Code Setup ##
 #######################
 
-RUN bash <<'EOF'
-curl -fsSL -o "/home/arch/.local/bin/claude" "${CLAUDE_URL_BASE}/${CLAUDE_CODE_VERSION}/linux-x64/claude"
+COPY --chown=arch:arch download.sh claude-download
 
-_actual=$(sha256sum "/home/arch/.local/bin/claude" | cut -d' ' -f1)
+RUN /bin/bash ./claude-download \
+  && echo '{"hasCompletedOnboarding":true,"installMethod":"native"}' > "${HOME}/.claude.json"
 
-if [[ "${_actual}" != "${CLAUDE_CODE_CHECKSUM}" ]]; then
-    echo "Checksum match failed!"
-    echo "  Expected: ${CLAUDE_CODE_CHECKSUM}"
-    echo "  Actual:   ${_actual}"
-    exit 1
-fi
-
-chmod +x "/home/arch/.local/bin/claude"
-EOF
-
-RUN echo '{"hasCompletedOnboarding":true,"installMethod":"native"}' > /home/arch/.claude.json
-
-ENTRYPOINT ["/home/arch/.local/bin/claude"]
+ENTRYPOINT ["claude"]
