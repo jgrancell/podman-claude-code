@@ -9,9 +9,9 @@ ENV CLAUDE_CODE_OAUTH_TOKEN ""
 #######################
 
 RUN bash <<'EOF'
-curl -fsSL -o "$HOME/.local/bin/claude" "${CLAUDE_URL_BASE}/${CLAUDE_CODE_VERSION}/linux-x64/claude"
+curl -fsSL -o "/home/arch/.local/bin/claude" "${CLAUDE_URL_BASE}/${CLAUDE_CODE_VERSION}/linux-x64/claude"
 
-_actual=$(sha256sum "$HOME/.local/bin/claude" | cut -d' ' -f1)
+_actual=$(sha256sum "/home/arch/.local/bin/claude" | cut -d' ' -f1)
 
 if [[ "${_actual}" != "${CLAUDE_CODE_CHECKSUM}" ]]; then
     echo "Checksum match failed!"
@@ -20,11 +20,8 @@ if [[ "${_actual}" != "${CLAUDE_CODE_CHECKSUM}" ]]; then
     exit 1
 fi
 
-chmod +x "$HOME/.local/bin/claude"
+chmod +x "/home/arch/.local/bin/claude"
 EOF
-
-## Copying config repo into container
-COPY --chown=arch:arch claude /home/arch/.claude
 
 RUN echo '{"hasCompletedOnboarding":true,"installMethod":"native"}' > /home/arch/.claude.json
 
