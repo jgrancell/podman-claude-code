@@ -21,23 +21,45 @@ jobs:
       - name: Resolve image name
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
+      # The download script is the only thing standing between a release bucket
+      # and an executable in the image, so it gets linted like the rest of the
+      # estate's shell. shellcheck ships on the runner image.
+      - name: Lint the download script
+        run: shellcheck download.sh
+
+      # The runner is amd64, so building the arm64 image needs binfmt handlers.
+      # Installed from the distro rather than via a third-party action: this
+      # repository's whole purpose is verified provenance, and one more
+      # unpinned action in the build path works against that.
+      - name: Register binfmt handlers for cross-architecture builds
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-user-static
+
       - name: Login to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u ${{ github.actor }} --password-stdin
 
-      - name: Build image
-        run: podman build -f Containerfile -t ${{ env.IMAGE }}:${{ github.sha }} .
+      # One manifest list covering both platforms, rather than two independent
+      # images. A consumer then pulls by one reference and gets the binary for
+      # its own architecture, which is what makes "runs on either machine" true
+      # rather than aspirational.
+      - name: Build both platforms into a manifest
+        run: |
+          podman build \
+            --platform linux/amd64,linux/arm64 \
+            --manifest "${IMAGE}:${GITHUB_SHA}" \
+            -f Containerfile .
 
+      # Pushed with `manifest push --all` so the index and both platform images
+      # go up together. Every tag below pushes the SAME manifest rather than
+      # re-tagging, so the tags cannot drift apart.
       - name: Push SHA tag
-        run: podman push ${{ env.IMAGE }}:${{ github.sha }}
+        run: podman manifest push --all "${IMAGE}:${GITHUB_SHA}" "docker://${IMAGE}:${GITHUB_SHA}"
 
       - name: Push latest tag
         if: github.ref == 'refs/heads/main'
-        run: |
-          podman tag ${{ env.IMAGE }}:${{ github.sha }} ${{ env.IMAGE }}:latest
-          podman push ${{ env.IMAGE }}:latest
+        run: podman manifest push --all "${IMAGE}:${GITHUB_SHA}" "docker://${IMAGE}:latest"
 
       - name: Push version tag
         if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          podman tag ${{ env.IMAGE }}:${{ github.sha }} ${{ env.IMAGE }}:${{ github.ref_name }}
-          podman push ${{ env.IMAGE }}:${{ github.ref_name }}
+        run: podman manifest push --all "${IMAGE}:${GITHUB_SHA}" "docker://${IMAGE}:${GITHUB_REF_NAME}"
