@@ -50,6 +50,20 @@ jobs:
             --manifest "${IMAGE}:${GITHUB_SHA}" \
             -f Containerfile .
 
+      # Runs the freshly built binary on each platform before anything is
+      # pushed, so a broken cross-build fails here instead of shipping. This
+      # is the one part of the workflow that cannot be validated on a developer
+      # machine: an arm64 host builds amd64 under emulation, and the runner
+      # does the reverse, so whichever platform is emulated is never the same
+      # one twice. Checking directly beats inferring it from a successful build.
+      - name: Smoke-test both platforms
+        run: |
+          for platform in linux/amd64 linux/arm64; do
+            printf '::group::%s\n' "${platform}"
+            podman run --rm --platform "${platform}" "${IMAGE}:${GITHUB_SHA}" --version
+            printf '::endgroup::\n'
+          done
+
       # Pushed with `manifest push --all` so the index and both platform images
       # go up together. Every tag below pushes the SAME manifest rather than
       # re-tagging, so the tags cannot drift apart.
