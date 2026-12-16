@@ -9,13 +9,15 @@ ARG TARGETARCH
 # without depending on what $HOME happens to be during a build step.
 ARG APP_USER=arch
 
-ENV CLAUDE_CODE_VERSION="2.1.183"
+ENV CLAUDE_CODE_VERSION="2.1.326"
 
-# One checksum per published platform binary. Both must be filled: an empty
-# value fails the build rather than skipping verification, so adding a platform
-# cannot quietly install an unverified binary.
-ENV CLAUDE_CODE_CHECKSUM_AMD64="df3b409c5b25299df52c5ee81f64811dbdcb2e18c1beefe7f733c326f0a8cdce"
-ENV CLAUDE_CODE_CHECKSUM_ARM64=""
+# One checksum per published platform binary, recorded 2026-12-16 for 2.1.326.
+# Both must be filled: an empty value fails the build rather than skipping
+# verification, so adding a platform cannot quietly install an unverified
+# binary. A version bump changes BOTH values -- they are per version as well as
+# per platform, so carrying one forward is a silent way to break the other.
+ENV CLAUDE_CODE_CHECKSUM_AMD64="b6b3647d981130dc44fc670846ae97b6cde531ffb667cf9c4d17cfcafb38cb37"
+ENV CLAUDE_CODE_CHECKSUM_ARM64="98d56f6ffe53469767a74864a38eaf359d62ef557a8de1b1ad524d61a66ec119"
 
 ENV CLAUDE_URL_BASE="https://downloads.claude.ai/claude-code-releases"
 ENV CLAUDE_CODE_OAUTH_TOKEN ""
