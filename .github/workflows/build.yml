@@ -10,7 +10,20 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # Pinned rather than ubuntu-latest, and the pin is the point. `latest`
+    # moved to Ubuntu 26.04 ("resolute"), where qemu-user-static stopped being
+    # a real package and became a virtual one with two providers -- apt will
+    # not choose between them, so the binfmt step died with "no installation
+    # candidate" and exit 100 on the first build after merge.
+    #
+    # Bump this deliberately, having checked that the binfmt step still
+    # installs a STATIC qemu. That property is what makes a cross-architecture
+    # build work at all: podman runs the foreign-arch binary inside the
+    # container's own rootfs, so a dynamically linked interpreter cannot
+    # resolve its libraries there even when the kernel has the handler
+    # registered. A visible pin that needs occasional attention beats a
+    # floating label that silently changes the package set underneath.
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
@@ -31,10 +44,21 @@ jobs:
       # Installed from the distro rather than via a third-party action: this
       # repository's whole purpose is verified provenance, and one more
       # unpinned action in the build path works against that.
+      #
+      # Honest footnote, since the first build after merge failed here: that
+      # reasoning avoided an unpinned ACTION and accepted an unpinned PACKAGE
+      # NAME, which is what moved. The answer is to pin the runner (above)
+      # rather than to stop using the distro -- an apt package from a pinned
+      # image is deterministic, where `latest` plus a package name is not.
+      #
+      # --no-install-recommends keeps the step to the handlers and the static
+      # interpreters, and the explicit version check fails loudly here rather
+      # than letting the build discover a missing handler three steps later.
       - name: Register binfmt handlers for cross-architecture builds
         run: |
           sudo apt-get update
-          sudo apt-get install -y qemu-user-static
+          sudo apt-get install -y --no-install-recommends qemu-user-static
+          test -x /usr/bin/qemu-aarch64-static
 
       - name: Login to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u ${{ github.actor }} --password-stdin
